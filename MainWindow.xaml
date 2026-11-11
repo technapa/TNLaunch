@@ -1,0 +1,991 @@
+<Window x:Class="TNLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TNLauncher"
+        Width="1040"
+        Height="650"
+        MinWidth="820"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12"
+        Topmost="True"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Deactivated="Window_Deactivated">
+
+    <Border BorderBrush="{DynamicResource BorderStrongBrush}"
+            BorderThickness="1"
+            Background="{DynamicResource BgBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <!-- 1. Topbar (40px) -->
+                <RowDefinition Height="40" />
+                <!-- 2. Structured Ribbon (60px) -->
+                <RowDefinition Height="60" />
+                <!-- 3. Filter Category Tabs Bar (34px) -->
+                <RowDefinition Height="34" />
+                <!-- 4. Main Workspace + Right Dock -->
+                <RowDefinition Height="*" />
+                <!-- 5. Statusbar (28px) -->
+                <RowDefinition Height="28" />
+            </Grid.RowDefinitions>
+
+            <!-- ========================================================= -->
+            <!-- 1. TOPBAR (40px) - Style TNBuilder                        -->
+            <!-- ========================================================= -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TopBar_MouseLeftButtonDown">
+                <Grid Margin="12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Brand: TechNapa Logo (Orange Gear #ea670c + 3D Cube) + Title -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Canvas Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <!-- Orange Gear -->
+                            <Path Fill="{DynamicResource TechNapaOrangeSoftBrush}"
+                                  Stroke="{DynamicResource TechNapaOrangeBrush}"
+                                  StrokeThickness="1.75"
+                                  Data="M11,1.5 L13,3.4 L15.8,2.9 L16.6,5.6 L19.3,6.4 L18.8,9.2 L20.7,11.2 L18.8,13.2 L19.3,16 L16.6,16.8 L15.8,19.5 L13,19 L11,20.9 L9,19 L6.2,19.5 L5.4,16.8 L2.7,16 L3.2,13.2 L1.3,11.2 L3.2,9.2 L2.7,6.4 L5.4,5.6 L6.2,2.9 L9,3.4 Z" />
+                            <!-- Isometric 3D Cube -->
+                            <Path Fill="{DynamicResource PanelBrush}"
+                                  Stroke="{DynamicResource TextBrush}"
+                                  StrokeThickness="1.4"
+                                  Data="M11,6.5 L14.8,8.7 L14.8,13.1 L11,15.3 L7.2,13.1 L7.2,8.7 Z" />
+                            <Path Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.3"
+                                  Data="M11,10.9 L14.8,8.7 M11,10.9 L7.2,8.7 M11,10.9 L11,15.3" />
+                        </Canvas>
+
+                        <TextBlock Text="TNLauncher"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextBrush}"
+                                   VerticalAlignment="Center" />
+
+                        <Border Width="1" Height="14" Background="{DynamicResource BorderBrush}" Margin="10,0" />
+
+                        <TextBlock Text="Lanceur rapide &amp; Historique d'applications"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Right Window Controls & Hotkey Badge -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Active Global Hotkey Pill -->
+                        <Border Background="{DynamicResource AccentSoftBrush}"
+                                BorderBrush="{DynamicResource AccentBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="3"
+                                Padding="8,2"
+                                Margin="0,0,8,0"
+                                Cursor="Hand"
+                                ToolTip="Raccourci global d'appel (cliquer pour configurer)"
+                                MouseLeftButtonUp="HotkeyBadge_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="1.6"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M13,2 L3,14 L12,14 L11,22 L21,10 L12,10 Z" />
+                                <TextBlock x:Name="TopbarHotkeyText"
+                                           Text="Alt + Espace"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Toggle Right Dock Button -->
+                        <Button Style="{StaticResource TNToolButton}"
+                                Click="ToggleRightDock_Click"
+                                ToolTip="Afficher / Masquer le panneau latéral de personnalisation"
+                                Margin="0,0,4,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.6"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M3,3 L21,3 L21,21 L3,21 Z M15,3 L15,21" />
+                                <TextBlock Text="Panneau" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Theme Switch Button -->
+                        <Button Style="{StaticResource TNToolButton}"
+                                Click="ToggleTheme_Click"
+                                ToolTip="Basculer entre le Thème Clair et le Thème Sombre sobre TNBuilder"
+                                Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.6"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,3 A9,9 0 1,0 21,12 A7,7 0 0,1 12,3 Z" />
+                                <TextBlock x:Name="ThemeButtonLabel" Text="Thème Clair" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Hide to System Tray Button -->
+                        <Button Style="{StaticResource TNToolButton}"
+                                Width="28" Height="26"
+                                Click="MinimizeToTray_Click"
+                                ToolTip="Masquer dans la barre système (Alt+Espace pour réafficher)">
+                            <Path Stroke="{DynamicResource TextBrush}"
+                                  StrokeThickness="1.75"
+                                  Width="10" Height="10"
+                                  Stretch="Uniform"
+                                  Data="M2,8 L12,8" />
+                        </Button>
+
+                        <!-- Close / Hide to System Tray Button -->
+                        <Button Style="{StaticResource TNToolButton}"
+                                Width="28" Height="26"
+                                Click="MinimizeToTray_Click"
+                                ToolTip="Fermer la fenêtre (reste actif en tâche de fond sur Alt+Espace)">
+                            <Path Stroke="{DynamicResource TextBrush}"
+                                  StrokeThickness="1.75"
+                                  Width="10" Height="10"
+                                  Stretch="Uniform"
+                                  Data="M2,2 L12,12 M12,2 L2,12" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- 2. RIBBON (60px) - Search + Tool Groups                   -->
+            <!-- ========================================================= -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource PanelAltBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <!-- Search Bar Group -->
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <!-- Execution Actions Group -->
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <!-- Customization & Settings Group -->
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Group 1: Instant Filter Search Box -->
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource PanelBrush}"
+                                BorderBrush="{DynamicResource BorderStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Height="38">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="36" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Magnifying Glass SVG -->
+                                <Path Grid.Column="0"
+                                      Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="1.8"
+                                      Width="15" Height="15"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Data="M10,3 A7,7 0 1,0 10,17 A7,7 0 1,0 10,3 M15,15 L20,20" />
+
+                                <!-- Filter Input -->
+                                <TextBox x:Name="SearchTextBox"
+                                         Grid.Column="1"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         CaretBrush="{DynamicResource AccentBrush}"
+                                         FontSize="14"
+                                         VerticalContentAlignment="Center"
+                                         TextChanged="SearchTextBox_TextChanged" />
+
+                                <!-- Placeholder Watermark -->
+                                <TextBlock x:Name="SearchPlaceholder"
+                                           Grid.Column="1"
+                                           Text="Filtrer une application, un alias (ex: tnf, tnc) ou un calcul (= 125*4)..."
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="12"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"
+                                           IsHitTestVisible="False" />
+
+                                <!-- Clear Query Button -->
+                                <Button x:Name="ClearSearchButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource TNToolButton}"
+                                        Visibility="Collapsed"
+                                        Margin="4,0"
+                                        Padding="6,2"
+                                        Click="ClearSearch_Click"
+                                        ToolTip="Effacer le filtre (Échap)">
+                                    <TextBlock Text="Effacer" Foreground="{DynamicResource MutedBrush}" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Border Grid.Column="1" Width="1" Height="36" Background="{DynamicResource BorderBrush}" Margin="10,0" />
+
+                    <!-- Group 2: Launch & File Actions -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource TNPrimaryButton}"
+                                Height="34"
+                                Padding="12,0"
+                                Margin="0,0,6,0"
+                                Click="LaunchSelected_Click"
+                                ToolTip="Lancer l'application sélectionnée (Entrée)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="#FFFFFF"
+                                      StrokeThickness="1.8"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,6,0"
+                                      Data="M5,3 L19,12 L5,21 Z" />
+                                <TextBlock Text="Lancer" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource TNButton}"
+                                Height="34"
+                                Padding="10,0"
+                                Margin="0,0,6,0"
+                                Click="LaunchAdminSelected_Click"
+                                ToolTip="Lancer en tant qu'Administrateur (Ctrl+Shift+Entrée)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.7"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,2 L4,5 L4,11 C4,16.5 7.4,21.7 12,23 C16.6,21.7 20,16.5 20,11 L20,5 Z" />
+                                <TextBlock Text="Admin" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource TNButton}"
+                                Height="34"
+                                Padding="10,0"
+                                Click="OpenFolderSelected_Click"
+                                ToolTip="Ouvrir l'emplacement du fichier dans l'Explorateur Windows (Ctrl+E)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.7"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M3,6 L9,6 L11,8 L21,8 L21,19 L3,19 Z" />
+                                <TextBlock Text="Dossier" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <Border Grid.Column="3" Width="1" Height="36" Background="{DynamicResource BorderBrush}" Margin="10,0" />
+
+                    <!-- Group 3: Customize, Pin, Refresh, Settings -->
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource TNButton}"
+                                Height="34"
+                                Padding="10,0"
+                                Margin="0,0,6,0"
+                                Click="NewCustomItem_Click"
+                                ToolTip="Ajouter une application, un script ou un raccourci personnalisé (Ctrl+N)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="1.8"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,3 L12,21 M3,12 L21,12" />
+                                <TextBlock Text="Ajouter" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource TNButton}"
+                                Height="34"
+                                Padding="10,0"
+                                Margin="0,0,6,0"
+                                Click="TogglePinSelected_Click"
+                                ToolTip="Épingler / Désépingler des favoris (Ctrl+P)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TechNapaOrangeBrush}"
+                                      StrokeThickness="1.7"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,2 L15,8.5 L22,9.3 L17,14 L18.2,21 L12,17.7 L5.8,21 L7,14 L2,9.3 L9,8.5 Z" />
+                                <TextBlock Text="Épingler" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource TNButton}"
+                                Height="34"
+                                Padding="10,0"
+                                Click="OpenSettings_Click"
+                                ToolTip="Paramètres du lanceur (raccourci Alt+Espace, historique, démarrage)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.7"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2 L12,5 M12,19 L12,22 M2,12 L5,12 M19,12 L22,12 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M19.1,4.9 L17,7 M7,17 L4.9,19.1" />
+                                <TextBlock Text="Options" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- 3. FILTER CATEGORY BAR (34px)                             -->
+            <!-- ========================================================= -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Tab: Recents (Default) -->
+                        <Button x:Name="TabRecentsBtn"
+                                Style="{StaticResource TNToolButton}"
+                                Click="TabRecents_Click"
+                                Margin="0,0,4,0"
+                                Padding="10,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="1.75"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,3 A9,9 0 1,0 21,12 A9,9 0 0,0 12,3 M12,7 L12,12 L15.5,14.5" />
+                                <TextBlock Text="Dernières lancées (Défaut)" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Tab: Pinned -->
+                        <Button x:Name="TabPinnedBtn"
+                                Style="{StaticResource TNToolButton}"
+                                Click="TabPinned_Click"
+                                Margin="0,0,4,0"
+                                Padding="10,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TechNapaOrangeBrush}"
+                                      StrokeThickness="1.75"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,2 L15,8.5 L22,9.3 L17,14 L18.2,21 L12,17.7 L5.8,21 L7,14 L2,9.3 L9,8.5 Z" />
+                                <TextBlock x:Name="TabPinnedLabel" Text="Épinglées" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Tab: TechNapa Apps (C:\App) -->
+                        <Button x:Name="TabTechNapaBtn"
+                                Style="{StaticResource TNToolButton}"
+                                Click="TabTechNapa_Click"
+                                Margin="0,0,4,0"
+                                Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.75"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M12,2 L20,6.5 L20,15.5 L12,20 L4,15.5 L4,6.5 Z" />
+                                <TextBlock Text="Suite TechNapa" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Tab: Custom / Personalized -->
+                        <Button x:Name="TabCustomBtn"
+                                Style="{StaticResource TNToolButton}"
+                                Click="TabCustom_Click"
+                                Margin="0,0,4,0"
+                                Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.75"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M4,6 L20,6 M4,12 L20,12 M4,18 L20,18 M8,4 L8,8 M16,10 L16,14 M11,16 L11,20" />
+                                <TextBlock Text="Personnalisées" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Tab: All Applications -->
+                        <Button x:Name="TabAllBtn"
+                                Style="{StaticResource TNToolButton}"
+                                Click="TabAll_Click"
+                                Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.75"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      Data="M3,3 L10,3 L10,10 L3,10 Z M14,3 L21,3 L21,10 L14,10 Z M3,14 L10,14 L10,21 L3,21 Z M14,14 L21,14 L21,21 L14,21 Z" />
+                                <TextBlock x:Name="TabAllLabel" Text="Toutes les apps" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <TextBlock x:Name="FilterSummaryText"
+                               Grid.Column="1"
+                               Margin="12,0,0,0"
+                               Text="Tri : Récence &amp; Fréquence"
+                               Foreground="{DynamicResource MutedBrush}"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- 4. MAIN WORKSPACE + RIGHT DOCK                            -->
+            <!-- ========================================================= -->
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="RightDockColumn" Width="320" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Area: Applications List -->
+                <Grid Grid.Column="0" Background="{DynamicResource BgBrush}">
+                    <ListBox x:Name="AppsListBox"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="8,6"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             SelectionChanged="AppsListBox_SelectionChanged"
+                             MouseDoubleClick="AppsListBox_MouseDoubleClick">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0,0,0,4" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="RowBorder"
+                                                    Background="{DynamicResource PanelBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="10,7">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource PanelHoverBrush}" />
+                                                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    <Setter TargetName="RowBorder" Property="BorderThickness" Value="3,1,1,1" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="46" />
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Quick Shortcut Badge (Alt+1..9) -->
+                                    <Border Grid.Column="0"
+                                            Visibility="{Binding ShortcutHintVisibility}"
+                                            Background="{DynamicResource PanelAltBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="3"
+                                            Padding="4,2"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ShortcutHint}"
+                                                   FontFamily="Consolas"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </Border>
+
+                                    <!-- Native 32x32 Icon or Initials Fallback -->
+                                    <Grid Grid.Column="1" Width="32" Height="32" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <Image Source="{Binding IconImage}"
+                                               Visibility="{Binding IconVisibility}"
+                                               Width="30" Height="30"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                        <Border Visibility="{Binding InitialsVisibility}"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4">
+                                            <TextBlock Text="{Binding Initials}"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- Application Title + Badges + Path -->
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="2,0,10,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource TextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,7,0" />
+
+                                            <!-- Pinned Badge -->
+                                            <Border Visibility="{Binding PinnedVisibility}"
+                                                    Background="{DynamicResource AccentSoftBrush}"
+                                                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="3"
+                                                    Padding="5,0"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,5,0">
+                                                <TextBlock Text="Épinglé"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+
+                                            <!-- TechNapa Badge -->
+                                            <Border Visibility="{Binding TechNapaBadgeVisibility}"
+                                                    Background="{DynamicResource TechNapaOrangeSoftBrush}"
+                                                    BorderBrush="{DynamicResource TechNapaOrangeBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="3"
+                                                    Padding="5,0"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,5,0">
+                                                <TextBlock Text="TechNapa"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TechNapaOrangeBrush}" />
+                                            </Border>
+
+                                            <!-- Alias Badge -->
+                                            <Border Visibility="{Binding AliasVisibility}"
+                                                    Background="{DynamicResource PanelAltBrush}"
+                                                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="3"
+                                                    Padding="5,0"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,5,0">
+                                                <TextBlock Text="{Binding AliasBadgeText}"
+                                                           FontFamily="Consolas"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextBrush}" />
+                                            </Border>
+
+                                            <!-- RunAsAdmin Badge -->
+                                            <Border Visibility="{Binding AdminVisibility}"
+                                                    Background="{DynamicResource SuccessSoftBrush}"
+                                                    BorderBrush="{DynamicResource SuccessBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="3"
+                                                    Padding="5,0"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,5,0">
+                                                <TextBlock Text="Admin"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource SuccessBrush}" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <TextBlock Text="{Binding SubTitleText}"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <!-- Right Column: Recency / Launch Count + Quick Row Buttons -->
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding LaunchStatsText}"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,10,0" />
+
+                                        <Button Style="{StaticResource TNToolButton}"
+                                                Padding="6,4"
+                                                Margin="0,0,3,0"
+                                                Tag="{Binding}"
+                                                Click="RowPinButton_Click"
+                                                ToolTip="Épingler / Désépingler">
+                                            <Path Stroke="{DynamicResource TechNapaOrangeBrush}"
+                                                  StrokeThickness="1.6"
+                                                  Width="12" Height="12"
+                                                  Stretch="Uniform"
+                                                  Data="M12,2 L15,8.5 L22,9.3 L17,14 L18.2,21 L12,17.7 L5.8,21 L7,14 L2,9.3 L9,8.5 Z" />
+                                        </Button>
+
+                                        <Button Style="{StaticResource TNPrimaryButton}"
+                                                Padding="8,4"
+                                                Tag="{Binding}"
+                                                Click="RowLaunchButton_Click"
+                                                ToolTip="Lancer immédiatement (Entrée)">
+                                            <TextBlock Text="Ouvrir" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Empty State Overlay -->
+                    <Border x:Name="EmptyStatePanel"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource PanelBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Margin="24"
+                            Padding="24"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="Aucune application ne correspond à ce filtre"
+                                       FontWeight="SemiBold"
+                                       FontSize="14"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="Essayez un autre mot-clé ou cliquez sur « + Ajouter » pour créer un raccourci personnalisé."
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       Margin="0,6,0,14"
+                                       HorizontalAlignment="Center" />
+                            <Button Style="{StaticResource TNPrimaryButton}"
+                                    HorizontalAlignment="Center"
+                                    Padding="14,6"
+                                    Click="NewCustomItem_Click">
+                                <TextBlock Text="+ Ajouter une entrée personnalisée" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ========================================================= -->
+                <!-- RIGHT DOCK (320px): Item Customizer OR Launcher Settings  -->
+                <!-- ========================================================= -->
+                <Border x:Name="RightDockBorder"
+                        Grid.Column="1"
+                        Background="{DynamicResource PanelBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1,0,0,0">
+                    <Grid>
+                        <!-- MODE A: ITEM INSPECTOR & CUSTOMIZATION EDITOR -->
+                        <ScrollViewer x:Name="ItemEditorPanel" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14,10">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="EditorHeaderTitle"
+                                               Text="Personnaliser l'application"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource TextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource TNToolButton}"
+                                            Padding="6,2"
+                                            Click="NewCustomItem_Click"
+                                            ToolTip="Créer une nouvelle entrée">
+                                        <TextBlock Text="+ Nouveau" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                                    </Button>
+                                </Grid>
+
+                                <Border Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="10,6"
+                                        Margin="0,0,0,9">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image x:Name="EditorPreviewIcon" Width="28" Height="28" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="EditorPreviewName"
+                                                       Text="Sélectionnez une application"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="EditorPreviewStats"
+                                                       Text="Modifiez son nom, alias ou options"
+                                                       Foreground="{DynamicResource MutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Display Name -->
+                                <TextBlock Text="Nom affiché" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EditNameBox" Style="{StaticResource TNTextBox}" Margin="0,0,0,8" />
+
+                                <!-- Alias / Search Keywords -->
+                                <TextBlock Text="Alias / Mots-clés rapides (ex: ob, slicer, 3d)" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EditAliasBox" Style="{StaticResource TNTextBox}" Margin="0,0,0,8" />
+
+                                <!-- Target Executable / Folder / URL -->
+                                <TextBlock Text="Cible (.exe, script, dossier ou URL)" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="EditTargetBox" Style="{StaticResource TNTextBox}" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource TNButton}"
+                                            Margin="6,0,0,0"
+                                            Padding="8,4"
+                                            Click="BrowseTargetFile_Click"
+                                            ToolTip="Parcourir un fichier exécutable ou script">
+                                        <TextBlock Text="..." FontWeight="Bold" />
+                                    </Button>
+                                </Grid>
+
+                                <!-- Arguments -->
+                                <TextBlock Text="Arguments de ligne de commande (optionnel)" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EditArgsBox" Style="{StaticResource TNTextBox}" Margin="0,0,0,8" />
+
+                                <!-- Category -->
+                                <TextBlock Text="Catégorie" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <ComboBox x:Name="EditCategoryCombo"
+                                          Height="26"
+                                          Margin="0,0,0,9"
+                                          SelectedIndex="0">
+                                    <ComboBoxItem Content="TechNapa" />
+                                    <ComboBoxItem Content="CAO &amp; Maker 3D" />
+                                    <ComboBoxItem Content="Développement" />
+                                    <ComboBoxItem Content="Web &amp; Communication" />
+                                    <ComboBoxItem Content="Système" />
+                                    <ComboBoxItem Content="Personnalisé" />
+                                    <ComboBoxItem Content="Application" />
+                                </ComboBox>
+
+                                <!-- Checkboxes -->
+                                <CheckBox x:Name="EditPinnedCheck"
+                                          Content="Épingler en favori dans TNLauncher"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,6" />
+
+                                <CheckBox x:Name="EditAdminCheck"
+                                          Content="Toujours exécuter en tant qu'Administrateur"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,10" />
+
+                                <!-- Save & Action Buttons -->
+                                <Button Style="{StaticResource TNPrimaryButton}"
+                                        Height="30"
+                                        Margin="0,0,0,6"
+                                        Click="SaveItemChanges_Click">
+                                    <TextBlock Text="Enregistrer les modifications" />
+                                </Button>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0"
+                                            Style="{StaticResource TNButton}"
+                                            Height="28"
+                                            Click="OpenFolderSelected_Click">
+                                        <TextBlock Text="Ouvrir dossier" />
+                                    </Button>
+                                    <Button Grid.Column="2"
+                                            Style="{StaticResource TNButton}"
+                                            Height="28"
+                                            Foreground="{DynamicResource DangerBrush}"
+                                            Click="RemoveItemFromRecent_Click"
+                                            ToolTip="Retirer de l'historique des dernières lancées (Suppr)">
+                                        <TextBlock Text="Retirer récent" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- MODE B: GLOBAL LAUNCHER SETTINGS PANEL -->
+                        <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14,12">
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Options de TNLauncher"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource TNToolButton}"
+                                            Padding="6,2"
+                                            Click="CloseSettings_Click">
+                                        <TextBlock Text="Fermer" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                                    </Button>
+                                </Grid>
+
+                                <!-- Global Hotkey Selection -->
+                                <TextBlock Text="Raccourci global d'appel" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <ComboBox x:Name="HotkeyPresetCombo"
+                                          Height="28"
+                                          Margin="0,0,0,12"
+                                          SelectionChanged="HotkeyPresetCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Alt + Espace (Défaut)" Tag="ALT_SPACE" />
+                                    <ComboBoxItem Content="Ctrl + Espace" Tag="CTRL_SPACE" />
+                                    <ComboBoxItem Content="Alt + Q" Tag="ALT_Q" />
+                                    <ComboBoxItem Content="Alt + R" Tag="ALT_R" />
+                                    <ComboBoxItem Content="Ctrl + Shift + Espace" Tag="CTRL_SHIFT_SPACE" />
+                                </ComboBox>
+
+                                <!-- Default Empty-Query View Mode -->
+                                <TextBlock Text="Affichage par défaut (recherche vide)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <ComboBox x:Name="DefaultViewCombo"
+                                          Height="28"
+                                          Margin="0,0,0,12"
+                                          SelectionChanged="DefaultViewCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Dernières applications lancées + Épinglées" Tag="RecentsAndPinned" />
+                                    <ComboBoxItem Content="Dernières applications lancées uniquement" Tag="RecentsOnly" />
+                                    <ComboBoxItem Content="Applications épinglées uniquement" Tag="PinnedOnly" />
+                                </ComboBox>
+
+                                <!-- Max Recent Items -->
+                                <TextBlock Text="Nombre max d'applications récentes" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <ComboBox x:Name="MaxRecentsCombo"
+                                          Height="28"
+                                          Margin="0,0,0,14"
+                                          SelectionChanged="MaxRecentsCombo_SelectionChanged">
+                                    <ComboBoxItem Content="10 dernières applications" Tag="10" />
+                                    <ComboBoxItem Content="15 dernières applications" Tag="15" />
+                                    <ComboBoxItem Content="25 dernières applications (Défaut)" Tag="25" />
+                                    <ComboBoxItem Content="50 dernières applications" Tag="50" />
+                                </ComboBox>
+
+                                <!-- Behavior Toggles -->
+                                <CheckBox x:Name="TrackWindowsAppsCheck"
+                                          Content="Suivre automatiquement les apps lancées sous Windows"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,8"
+                                          Click="BehaviorCheck_Click" />
+
+                                <CheckBox x:Name="CloseAfterLaunchCheck"
+                                          Content="Masquer la fenêtre dès qu'une app est lancée"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,8"
+                                          Click="BehaviorCheck_Click" />
+
+                                <CheckBox x:Name="HideOnDeactivateCheck"
+                                          Content="Masquer lors d'un clic en dehors de la fenêtre"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,8"
+                                          Click="BehaviorCheck_Click" />
+
+                                <CheckBox x:Name="StartWithWindowsCheck"
+                                          Content="Lancer automatiquement au démarrage de Windows"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          Margin="0,0,0,16"
+                                          Click="StartWithWindowsCheck_Click" />
+
+                                <Button Style="{StaticResource TNButton}"
+                                        Height="30"
+                                        Margin="0,0,0,8"
+                                        Click="RescanCatalog_Click">
+                                    <TextBlock Text="Réindexer toutes les applications" />
+                                </Button>
+
+                                <Button Style="{StaticResource TNButton}"
+                                        Height="30"
+                                        Margin="0,0,0,8"
+                                        Foreground="{DynamicResource DangerBrush}"
+                                        Click="ClearHistory_Click">
+                                    <TextBlock Text="Réinitialiser l'historique des lancements" />
+                                </Button>
+
+                                <Button Style="{StaticResource TNButton}"
+                                        Height="30"
+                                        Foreground="{DynamicResource DangerBrush}"
+                                        Click="ExitApp_Click">
+                                    <TextBlock Text="Quitter complètement TNLauncher" FontWeight="SemiBold" />
+                                </Button>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ========================================================= -->
+            <!-- 5. STATUSBAR (28px) - Style TNBuilder                     -->
+            <!-- ========================================================= -->
+            <Border Grid.Row="4"
+                    Background="{DynamicResource PanelAltBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="12,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusMessageText"
+                                   Text="Prêt — ↑↓ Naviguer • Entrée Lancer • Alt+1..9 Accès direct • Ctrl+P Épingler • Échap Masquer"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock x:Name="StatusRightText"
+                                   Text="Résident System Tray actif (Alt + Espace)"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
