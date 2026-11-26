@@ -24,13 +24,13 @@ foreach ($sub in @("Assets", "Models", "Services", "scripts")) {
         if (!(Test-Path $dstSub)) {
             New-Item -ItemType Directory -Path $dstSub -Force | Out-Null
         }
-        Copy-Item -Path "$srcSub\*" -Destination $dstSub -Recurse -Force
+        try { Copy-Item -Path "$srcSub\*" -Destination $dstSub -Recurse -Force } catch { Write-Warning "Copie miroir ignoree : $($_.Exception.Message)" }
     }
 }
 foreach ($file in @("TNLauncher.csproj", "App.xaml", "App.xaml.cs", "MainWindow.xaml", "MainWindow.xaml.cs")) {
     $srcFile = Join-Path $workspaceDir $file
     if (Test-Path $srcFile) {
-        Copy-Item -Path $srcFile -Destination (Join-Path $namedDevDir $file) -Force
+        try { Copy-Item -Path $srcFile -Destination (Join-Path $namedDevDir $file) -Force } catch { Write-Warning "Copie miroir ignoree : $($_.Exception.Message)" }
     }
 }
 

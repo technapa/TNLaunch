@@ -372,6 +372,18 @@ namespace TNLauncher.Models
         public bool ShowRightDock { get; set; } = true;
         public bool StartWithWindows { get; set; } = false;
 
+        // Charte TN v2 : couleurs de contraste (vide = couleur du thème)
+        public string AccentColor { get; set; } = string.Empty;
+        public string AccentTextColor { get; set; } = string.Empty;
+        public string BannerColor { get; set; } = string.Empty;
+
+        // Charte TN v2 : taille et emplacement de la dernière ouverture (NaN = premier lancement)
+        public double WindowLeft { get; set; } = double.NaN;
+        public double WindowTop { get; set; } = double.NaN;
+        public double WindowWidth { get; set; } = double.NaN;
+        public double WindowHeight { get; set; } = double.NaN;
+        public bool WindowMaximized { get; set; }
+
         public List<SavedItemRecord> SavedItems { get; set; } = new();
     }
 }

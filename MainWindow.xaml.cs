@@ -47,7 +47,8 @@ namespace TNLauncher
             InitializeComponent();
 
             _catalog.InitializeFast();
-            App.ApplyTheme(_catalog.Config.DarkTheme);
+            App.ApplyTheme(_catalog.Config);
+            RestoreWindowPlacement();
             UpdateThemeLabel();
             UpdateRightDockVisibility();
             SyncSettingsControlsFromConfig();
@@ -91,7 +92,59 @@ namespace TNLauncher
                 HideToTray();
                 return;
             }
+            SaveWindowPlacement();
             base.OnClosing(e);
+        }
+
+        // =====================================================================
+        // TAILLE ET POSITION DE LA FENÊTRE (charte TN v2)
+        // =====================================================================
+        private void RestoreWindowPlacement()
+        {
+            var cfg = _catalog.Config;
+            if (double.IsNaN(cfg.WindowWidth) || double.IsNaN(cfg.WindowHeight) ||
+                double.IsNaN(cfg.WindowLeft) || double.IsNaN(cfg.WindowTop) ||
+                cfg.WindowWidth <= 0 || cfg.WindowHeight <= 0)
+                return; // Premier lancement : taille par défaut, fenêtre centrée
+
+            var work = SystemParameters.WorkArea;
+            double w = Math.Min(Math.Max(MinWidth, cfg.WindowWidth), Math.Max(MinWidth, work.Width));
+            double h = Math.Min(Math.Max(MinHeight, cfg.WindowHeight), Math.Max(MinHeight, work.Height));
+            double left = cfg.WindowLeft;
+            double top = cfg.WindowTop;
+
+            // Position plus visible (écran débranché, résolution changée) : recentrer sur l'écran principal
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                                  SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            var titleStrip = new Rect(left + 40, top, Math.Max(1, w - 80), 30);
+            if (!screen.IntersectsWith(titleStrip))
+            {
+                left = work.Left + (work.Width - w) / 2;
+                top = work.Top + (work.Height - h) / 2;
+            }
+
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = left;
+            Top = top;
+            Width = w;
+            Height = h;
+            if (cfg.WindowMaximized)
+                WindowState = WindowState.Maximized;
+        }
+
+        private void SaveWindowPlacement()
+        {
+            if (!IsLoaded) return;
+            // Agrandie ou réduite : enregistrer les dimensions normales
+            var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+            if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return;
+            var cfg = _catalog.Config;
+            cfg.WindowLeft = bounds.Left;
+            cfg.WindowTop = bounds.Top;
+            cfg.WindowWidth = bounds.Width;
+            cfg.WindowHeight = bounds.Height;
+            cfg.WindowMaximized = WindowState == WindowState.Maximized;
+            _catalog.SaveConfig();
         }
 
         private void MainWindow_Closed(object? sender, EventArgs e)
@@ -165,7 +218,7 @@ namespace TNLauncher
             Win32Interop.DiagnosticLog($"SetWindowsHookEx(WH_KEYBOARD_LL) => handle=0x{_keyboardHookHandle:X} (err={hookErr})");
 
             TopbarHotkeyText.Text = _catalog.Config.HotkeyDisplay;
-            StatusRightText.Text = $"Résident System Tray actif ({_catalog.Config.HotkeyDisplay})";
+            StatusRightText.Text = $"Résident dans la barre système ({_catalog.Config.HotkeyDisplay})";
         }
 
         private void UninstallGlobalHotkeyAndHook()
@@ -310,6 +363,10 @@ namespace TNLauncher
 
         public void HideToTray()
         {
+            if (IsVisible)
+            {
+                SaveWindowPlacement();
+            }
             Hide();
         }
 
@@ -460,63 +517,99 @@ namespace TNLauncher
         // =====================================================================
         // FILTERING, TABS & LIST SYNCHRONIZATION
         // =====================================================================
+        private bool _isSyncingNav;
+
         private void SetActiveTab(string tab)
         {
             _activeTab = tab;
 
-            HighlightTabButton(TabRecentsBtn, tab == "recents");
-            HighlightTabButton(TabPinnedBtn, tab == "pinned");
-            HighlightTabButton(TabTechNapaBtn, tab == "technapa");
-            HighlightTabButton(TabCustomBtn, tab == "custom");
-            HighlightTabButton(TabAllBtn, tab == "all");
+            _isSyncingNav = true;
+            try
+            {
+                RadioButton radio = tab switch
+                {
+                    "pinned" => NavPinned,
+                    "technapa" => NavTechNapa,
+                    "custom" => NavCustom,
+                    "all" => NavAll,
+                    _ => NavRecents
+                };
+                radio.IsChecked = true;
+            }
+            finally
+            {
+                _isSyncingNav = false;
+            }
 
             RefreshList();
         }
 
-        private void HighlightTabButton(Button btn, bool active)
+        private void NavRadio_Checked(object sender, RoutedEventArgs e)
         {
-            if (active)
-            {
-                btn.Background = (Brush)Application.Current.Resources["AccentSoftBrush"];
-                btn.BorderBrush = (Brush)Application.Current.Resources["AccentBorderBrush"];
-                btn.Foreground = (Brush)Application.Current.Resources["AccentBrush"];
-            }
-            else
-            {
-                btn.Background = Brushes.Transparent;
-                btn.BorderBrush = Brushes.Transparent;
-                btn.Foreground = (Brush)Application.Current.Resources["TextBrush"];
-            }
+            if (_isSyncingNav || !IsInitialized) return;
+            string tab = sender == NavPinned ? "pinned"
+                : sender == NavTechNapa ? "technapa"
+                : sender == NavCustom ? "custom"
+                : sender == NavAll ? "all"
+                : "recents";
+            SetActiveTab(tab);
+            SearchTextBox.Focus();
+        }
+
+        private void CategoryFilterCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            RefreshList();
+            SearchTextBox.Focus();
         }
 
         private void RefreshList()
         {
+            if (AppsListBox == null || CategoryFilterCombo == null) return;
+
             string query = SearchTextBox.Text ?? string.Empty;
             SearchPlaceholder.Visibility = string.IsNullOrEmpty(query) ? Visibility.Visible : Visibility.Collapsed;
             ClearSearchButton.Visibility = string.IsNullOrEmpty(query) ? Visibility.Collapsed : Visibility.Visible;
 
             var filtered = _catalog.FilterItems(query, _activeTab);
+
+            // Filtre par catégorie (les lignes d'action, ex. calcul, restent visibles)
+            string category = (CategoryFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
+            if (!string.IsNullOrEmpty(category))
+            {
+                filtered = filtered
+                    .Where(i => i.IsActionRow || string.Equals(i.Category, category, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    filtered[i].ShortcutHint = i < 9 ? $"Alt+{i + 1}" : string.Empty;
+                }
+            }
+
             AppsListBox.ItemsSource = filtered;
 
             int pinnedCount = _catalog.AllItems.Count(i => i.IsPinned && !i.IsHidden);
             int totalCount = _catalog.AllItems.Count(i => !i.IsHidden);
-            TabPinnedLabel.Text = $"Épinglées ({pinnedCount})";
-            TabAllLabel.Text = $"Toutes ({totalCount})";
+            NavPinned.Content = $"Épinglées ({pinnedCount})";
+            NavAll.Content = $"Toutes les applications ({totalCount})";
+            TxtBannerMeta.Text = $"{totalCount} applications indexées · {pinnedCount} épinglées";
 
             EmptyStatePanel.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            string tabTitle = _activeTab switch
-            {
-                "recents" => "Dernières applications lancées",
-                "pinned" => "Applications épinglées",
-                "technapa" => "Suite TechNapa (C:\\App)",
-                "custom" => "Raccourcis personnalisés & Alias",
-                _ => "Catalogue complet"
-            };
+            ViewTitleText.Text = !string.IsNullOrEmpty(query)
+                ? "Résultats de la recherche"
+                : _activeTab switch
+                {
+                    "recents" => "Dernières applications lancées",
+                    "pinned" => "Applications épinglées",
+                    "technapa" => "Suite TechNapa (C:\\App)",
+                    "custom" => "Raccourcis personnalisés & alias",
+                    _ => "Catalogue complet"
+                };
 
             FilterSummaryText.Text = string.IsNullOrEmpty(query)
-                ? $"{tabTitle} ({filtered.Count})"
-                : $"Résultats filtrés : {filtered.Count} sur {totalCount}";
+                ? $"{filtered.Count} affichées"
+                : $"{filtered.Count} sur {totalCount}";
 
             if (filtered.Count > 0)
             {
@@ -539,12 +632,6 @@ namespace TNLauncher
             SearchTextBox.Text = string.Empty;
             SearchTextBox.Focus();
         }
-
-        private void TabRecents_Click(object sender, RoutedEventArgs e) => SetActiveTab("recents");
-        private void TabPinned_Click(object sender, RoutedEventArgs e) => SetActiveTab("pinned");
-        private void TabTechNapa_Click(object sender, RoutedEventArgs e) => SetActiveTab("technapa");
-        private void TabCustom_Click(object sender, RoutedEventArgs e) => SetActiveTab("custom");
-        private void TabAll_Click(object sender, RoutedEventArgs e) => SetActiveTab("all");
 
         // =====================================================================
         // LAUNCHING & ITEM ACTIONS
@@ -606,7 +693,7 @@ namespace TNLauncher
             }
             catch (Exception ex)
             {
-                SetStatus($"Erreur au lancement de {item.Name} : {ex.Message}");
+                SetStatus($"Erreur au lancement de {item.Name} : {ex.Message}", isError: true);
             }
         }
 
@@ -688,7 +775,7 @@ namespace TNLauncher
             }
             catch (Exception ex)
             {
-                SetStatus($"Impossible d'ouvrir le dossier : {ex.Message}");
+                SetStatus($"Impossible d'ouvrir le dossier : {ex.Message}", isError: true);
             }
         }
 
@@ -749,8 +836,7 @@ namespace TNLauncher
                 UpdateRightDockVisibility();
             }
 
-            SettingsPanel.Visibility = Visibility.Collapsed;
-            ItemEditorPanel.Visibility = Visibility.Visible;
+            DetailTabs.SelectedItem = ItemEditorTab;
 
             _editingItem = null;
             _isCreatingNewItem = true;
@@ -809,7 +895,7 @@ namespace TNLauncher
             string target = EditTargetBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(target))
             {
-                SetStatus("Veuillez renseigner un chemin cible (.exe, dossier ou URL).");
+                SetStatus("Veuillez renseigner un chemin cible (.exe, dossier ou URL).", isError: true);
                 EditTargetBox.Focus();
                 return;
             }
@@ -866,17 +952,14 @@ namespace TNLauncher
                 UpdateRightDockVisibility();
             }
 
-            SyncSettingsControlsFromConfig();
-            ItemEditorPanel.Visibility = Visibility.Collapsed;
-            SettingsPanel.Visibility = Visibility.Visible;
+            DetailTabs.SelectedItem = SettingsTab;
         }
 
         private void OpenSettings_Click(object sender, RoutedEventArgs e)
         {
-            if (SettingsPanel.Visibility == Visibility.Visible && _catalog.Config.ShowRightDock)
+            if (DetailTabs.SelectedItem == SettingsTab && _catalog.Config.ShowRightDock)
             {
-                SettingsPanel.Visibility = Visibility.Collapsed;
-                ItemEditorPanel.Visibility = Visibility.Visible;
+                DetailTabs.SelectedItem = ItemEditorTab;
             }
             else
             {
@@ -884,14 +967,17 @@ namespace TNLauncher
             }
         }
 
-        private void CloseSettings_Click(object sender, RoutedEventArgs e)
+        private void DetailTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            SettingsPanel.Visibility = Visibility.Collapsed;
-            ItemEditorPanel.Visibility = Visibility.Visible;
-            SearchTextBox.Focus();
+            // L'événement remonte aussi des listes déroulantes internes : ne traiter que le changement d'onglet
+            if (!ReferenceEquals(e.OriginalSource, DetailTabs)) return;
+            if (DetailTabs.SelectedItem == SettingsTab)
+            {
+                SyncSettingsControlsFromConfig();
+            }
         }
 
-        private void HotkeyBadge_Click(object sender, MouseButtonEventArgs e)
+        private void HotkeyBadge_Click(object sender, RoutedEventArgs e)
         {
             OpenSettingsPanel();
         }
@@ -917,11 +1003,86 @@ namespace TNLauncher
                 CloseAfterLaunchCheck.IsChecked = _catalog.Config.CloseAfterLaunch;
                 HideOnDeactivateCheck.IsChecked = _catalog.Config.HideOnDeactivate;
                 StartWithWindowsCheck.IsChecked = _catalog.Config.StartWithWindows;
+
+                _savedColors = (_catalog.Config.AccentColor, _catalog.Config.AccentTextColor, _catalog.Config.BannerColor);
+                TxtAccentColor.Text = _catalog.Config.AccentColor;
+                TxtAccentTextColor.Text = _catalog.Config.AccentTextColor;
+                TxtBannerColor.Text = _catalog.Config.BannerColor;
             }
             finally
             {
                 _isSyncingSettingsUi = false;
             }
+        }
+
+        // =====================================================================
+        // APPARENCE — COULEURS DE CONTRASTE (charte TN v2)
+        // =====================================================================
+        private (string Accent, string AccentText, string Banner) _savedColors;
+
+        private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (sender is TextBox box)
+            {
+                bool ok = string.IsNullOrWhiteSpace(box.Text) || App.TryParseColor(box.Text, out _);
+                box.BorderBrush = (Brush)FindResource(ok ? "BorderBrushKey" : "DangerBrush");
+            }
+            if (_isSyncingSettingsUi || TxtAccentColor == null || TxtAccentTextColor == null || TxtBannerColor == null)
+                return;
+
+            // Aperçu immédiat ; une saisie incomplète garde la couleur précédemment valide
+            var cfg = _catalog.Config;
+            bool changed = false;
+            changed |= TryTakeColor(TxtAccentColor.Text, v => cfg.AccentColor = v, cfg.AccentColor);
+            changed |= TryTakeColor(TxtAccentTextColor.Text, v => cfg.AccentTextColor = v, cfg.AccentTextColor);
+            changed |= TryTakeColor(TxtBannerColor.Text, v => cfg.BannerColor = v, cfg.BannerColor);
+            if (changed)
+            {
+                App.ApplyTheme(cfg);
+                _catalog.SaveConfig();
+            }
+        }
+
+        private static bool TryTakeColor(string text, Action<string> set, string current)
+        {
+            string value;
+            if (string.IsNullOrWhiteSpace(text)) value = string.Empty;
+            else if (App.TryParseColor(text, out _)) value = App.NormalizeColor(text);
+            else return false;
+            if (string.Equals(value, current, StringComparison.OrdinalIgnoreCase)) return false;
+            set(value);
+            return true;
+        }
+
+        private void AccentSwatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button b && b.Tag is string hex) TxtAccentColor.Text = hex;
+        }
+
+        private void AccentTextSwatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button b && b.Tag is string hex) TxtAccentTextColor.Text = hex;
+        }
+
+        private void BannerSwatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button b && b.Tag is string hex) TxtBannerColor.Text = hex;
+        }
+
+        private void ResetColors_Click(object sender, RoutedEventArgs e)
+        {
+            TxtAccentColor.Text = string.Empty;
+            TxtAccentTextColor.Text = string.Empty;
+            TxtBannerColor.Text = string.Empty;
+            SetStatus("Couleurs du thème rétablies.");
+        }
+
+        private void CancelColors_Click(object sender, RoutedEventArgs e)
+        {
+            TxtAccentColor.Text = _savedColors.Accent;
+            TxtAccentTextColor.Text = _savedColors.AccentText;
+            TxtBannerColor.Text = _savedColors.Banner;
+            SetStatus("Couleurs enregistrées rétablies.");
         }
 
         private void HotkeyPresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1089,8 +1250,7 @@ namespace TNLauncher
                     _catalog.Config.ShowRightDock = true;
                     UpdateRightDockVisibility();
                 }
-                SettingsPanel.Visibility = Visibility.Collapsed;
-                ItemEditorPanel.Visibility = Visibility.Visible;
+                DetailTabs.SelectedItem = ItemEditorTab;
                 EditNameBox.Focus();
                 EditNameBox.SelectAll();
                 e.Handled = true;
@@ -1228,14 +1388,13 @@ namespace TNLauncher
         {
             _catalog.Config.DarkTheme = !_catalog.Config.DarkTheme;
             _catalog.SaveConfig();
-            App.ApplyTheme(_catalog.Config.DarkTheme);
+            App.ApplyTheme(_catalog.Config);
             UpdateThemeLabel();
-            SetActiveTab(_activeTab);
         }
 
         private void UpdateThemeLabel()
         {
-            ThemeButtonLabel.Text = _catalog.Config.DarkTheme ? "Thème Sombre" : "Thème Clair";
+            ThemeButtonLabel.Text = _catalog.Config.DarkTheme ? "Thème clair" : "Thème sombre";
         }
 
         private void MinimizeToTray_Click(object sender, RoutedEventArgs e)
@@ -1249,9 +1408,10 @@ namespace TNLauncher
             Application.Current.Shutdown();
         }
 
-        private void SetStatus(string message)
+        private void SetStatus(string message, bool isError = false)
         {
             StatusMessageText.Text = message;
+            DotStatus.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, isError ? "DangerBrush" : "SuccessBrush");
         }
 
         public void ExportWindowPreviewPng(string outputPath)

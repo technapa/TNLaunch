@@ -76,6 +76,13 @@ namespace TNLauncher.Services
             SaveConfig();
         }
 
+        // NaN autorisé : position de fenêtre non encore enregistrée (premier lancement)
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            WriteIndented = true,
+            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals
+        };
+
         public void LoadConfig()
         {
             try
@@ -83,7 +90,7 @@ namespace TNLauncher.Services
                 if (File.Exists(_configPath))
                 {
                     string json = File.ReadAllText(_configPath, Encoding.UTF8);
-                    var loaded = JsonSerializer.Deserialize<LauncherConfig>(json);
+                    var loaded = JsonSerializer.Deserialize<LauncherConfig>(json, JsonOptions);
                     if (loaded != null)
                     {
                         Config = loaded;
@@ -132,8 +139,7 @@ namespace TNLauncher.Services
 
                 Config.SavedItems = records;
 
-                var options = new JsonSerializerOptions { WriteIndented = true };
-                string json = JsonSerializer.Serialize(Config, options);
+                string json = JsonSerializer.Serialize(Config, JsonOptions);
                 string tmpPath = _configPath + ".tmp";
                 File.WriteAllText(tmpPath, json, Encoding.UTF8);
                 File.Move(tmpPath, _configPath, overwrite: true);
