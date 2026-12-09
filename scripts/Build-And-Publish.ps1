@@ -47,6 +47,29 @@ Copy-Item -Path "$workspaceDir\Assets\*" -Destination $pubAssets -Force
 
 Write-Host "Published successfully to C:\App\TNLauncher\TNLauncher.exe"
 
+# 4b. Release ZIP + SHA-256 fingerprint (artifacts\ is git-ignored)
+[xml]$csproj = Get-Content (Join-Path $workspaceDir "TNLauncher.csproj")
+$version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
+if (-not $version) { $version = "0.0.0" }
+$artifactsDir = Join-Path $workspaceDir "artifacts"
+if (!(Test-Path $artifactsDir)) {
+    New-Item -ItemType Directory -Path $artifactsDir -Force | Out-Null
+}
+$zipName = "TNLauncher-$version-win-x64.zip"
+$zipPath = Join-Path $artifactsDir $zipName
+$staging = Join-Path $artifactsDir "staging"
+if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+New-Item -ItemType Directory -Path $staging -Force | Out-Null
+Copy-Item -Path (Join-Path $publishDir "TNLauncher.exe") -Destination $staging -Force
+Copy-Item -Path $pubAssets -Destination $staging -Recurse -Force
+if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+Compress-Archive -Path "$staging\*" -DestinationPath $zipPath
+Remove-Item $staging -Recurse -Force
+$hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path "$zipPath.sha256" -Value "$hash  $zipName" -Encoding ascii
+Write-Host "Release ZIP : $zipPath"
+Write-Host "SHA-256     : $hash"
+
 # 5. Relaunch TNLauncher on the user's interactive Winsta0\Default desktop via Scheduled Task (/IT)
 $exePath = "C:\App\TNLauncher\TNLauncher.exe"
 $taskName = "TNLauncher_Interactive_Start"

@@ -47,6 +47,7 @@ Press **Alt + Space** anywhere, type a few letters, press **Enter**: your app st
 
 1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) if needed.
 2. Download `TNLauncher-<version>-win-x64.zip` from the [latest release](https://github.com/technapa/TNLaunch/releases/latest) and extract it, for example to `C:\App\TNLauncher`.
+   To check the download, compare `(Get-FileHash .\TNLauncher-<version>-win-x64.zip -Algorithm SHA256).Hash` in PowerShell with the fingerprint in the release notes (or the `.sha256` file attached to the release).
 3. Run `TNLauncher.exe`, then press **Alt + Space**.
 
 Settings, pins and history are stored in `%APPDATA%\TNLauncher\config.json`.
@@ -104,6 +105,7 @@ Appuyez sur **Alt + Espace** n'importe où, tapez quelques lettres, validez avec
 
 1. Installez le [Runtime .NET 10 Desktop (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire.
 2. Téléchargez `TNLauncher-<version>-win-x64.zip` depuis la [dernière version](https://github.com/technapa/TNLaunch/releases/latest) et décompressez-le, par exemple dans `C:\App\TNLauncher`.
+   Pour vérifier le téléchargement, comparez `(Get-FileHash .\TNLauncher-<version>-win-x64.zip -Algorithm SHA256).Hash` dans PowerShell avec l'empreinte indiquée dans la note de version (ou le fichier `.sha256` joint).
 3. Lancez `TNLauncher.exe`, puis appuyez sur **Alt + Espace**.
 
 Réglages, épingles et historique sont enregistrés dans `%APPDATA%\TNLauncher\config.json`.
