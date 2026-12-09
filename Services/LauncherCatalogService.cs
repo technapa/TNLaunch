@@ -37,20 +37,18 @@ namespace TNLauncher.Services
         public void Initialize()
         {
             LoadConfig();
+            RebuildCatalog();
+            // Après le chargement du catalogue : SetStartWithWindows sauvegarde la config,
+            // et une sauvegarde sur un catalogue vide effaçait les entrées enregistrées (S-09).
             if (Config.StartWithWindows)
             {
-                SetStartWithWindows(true);
+                EnsureStartWithWindowsRegistered();
             }
-            RebuildCatalog();
         }
 
         public void InitializeFast()
         {
             LoadConfig();
-            if (Config.StartWithWindows)
-            {
-                SetStartWithWindows(true);
-            }
 
             _allItems.Clear();
             _byKey.Clear();
@@ -58,6 +56,12 @@ namespace TNLauncher.Services
             RestoreSavedItems();
             ScanTechNapaApps();
             AddDefaultSystemUtilities();
+
+            // Après RestoreSavedItems (voir Initialize, S-09)
+            if (Config.StartWithWindows)
+            {
+                EnsureStartWithWindowsRegistered();
+            }
         }
 
         public void CompleteDeferredScan()
@@ -97,9 +101,27 @@ namespace TNLauncher.Services
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                // Fichier illisible : en garder une copie avant que la prochaine sauvegarde ne l'écrase (S-03)
+                BackupUnreadableConfig(ex);
                 Config = new LauncherConfig();
+            }
+        }
+
+        private void BackupUnreadableConfig(Exception ex)
+        {
+            try
+            {
+                string backupPath = Path.Combine(
+                    _appDataDir,
+                    $"config.json.corrompu-{DateTime.Now:yyyyMMdd-HHmmss}");
+                File.Copy(_configPath, backupPath, overwrite: false);
+                Win32Interop.DiagnosticLog($"config.json illisible ({ex.GetType().Name}: {ex.Message}) ; copie conservée : {backupPath}");
+            }
+            catch (Exception copyEx)
+            {
+                Win32Interop.DiagnosticLog($"config.json illisible ({ex.GetType().Name}) et copie de secours impossible : {copyEx.Message}");
             }
         }
 
@@ -113,6 +135,7 @@ namespace TNLauncher.Services
                 {
                     if (item.IsCustom || item.IsPinned || item.IsHidden || item.RunAsAdmin ||
                         item.LaunchCount > 0 || item.LastLaunchedAt.HasValue ||
+                        !string.IsNullOrEmpty(item.AdminApprovedFingerprint) ||
                         !string.IsNullOrWhiteSpace(item.Alias) ||
                         !string.IsNullOrWhiteSpace(item.Arguments) ||
                         !string.Equals(item.Name, item.OriginalName, StringComparison.Ordinal))
@@ -132,7 +155,8 @@ namespace TNLauncher.Services
                             RunAsAdmin = item.RunAsAdmin,
                             LaunchCount = item.LaunchCount,
                             LastLaunchedAt = item.LastLaunchedAt,
-                            SourceType = item.SourceType
+                            SourceType = item.SourceType,
+                            AdminApprovedFingerprint = item.AdminApprovedFingerprint
                         });
                     }
                 }
@@ -144,9 +168,10 @@ namespace TNLauncher.Services
                 File.WriteAllText(tmpPath, json, Encoding.UTF8);
                 File.Move(tmpPath, _configPath, overwrite: true);
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore disk write lock errors
+                // Fichier verrouillé ou disque plein : on continue, mais on le note (S-03)
+                Win32Interop.DiagnosticLog($"Échec de l'enregistrement de config.json : {ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -193,7 +218,8 @@ namespace TNLauncher.Services
                     RunAsAdmin = saved.RunAsAdmin,
                     LaunchCount = saved.LaunchCount,
                     LastLaunchedAt = saved.LastLaunchedAt,
-                    SourceType = saved.SourceType ?? "Custom"
+                    SourceType = saved.SourceType ?? "Custom",
+                    AdminApprovedFingerprint = saved.AdminApprovedFingerprint ?? string.Empty
                 };
 
                 RegisterItem(item);
@@ -545,6 +571,7 @@ namespace TNLauncher.Services
                 existing.IsPinned = isPinned;
                 existing.RunAsAdmin = runAsAdmin;
                 existing.IconImage = Win32Interop.GetFileIcon(cleanTarget);
+                if (runAsAdmin) ApproveAdminLaunch(existing);
 
                 string newKey = MakeKey(cleanTarget, cleanArgs);
                 _byKey[newKey] = existing;
@@ -565,6 +592,7 @@ namespace TNLauncher.Services
                 found.RunAsAdmin = runAsAdmin;
                 found.IsHidden = false;
                 found.IconImage = Win32Interop.GetFileIcon(cleanTarget);
+                if (runAsAdmin) ApproveAdminLaunch(found);
                 SaveConfig();
                 return found;
             }
@@ -587,9 +615,72 @@ namespace TNLauncher.Services
                 IconImage = Win32Interop.GetFileIcon(cleanTarget)
             };
 
+            if (runAsAdmin) ApproveAdminLaunch(newItem);
             RegisterItem(newItem);
             SaveConfig();
             return newItem;
+        }
+
+        // ---------------------------------------------------------------------
+        // S-05 : lancement administrateur validé par l'utilisateur.
+        // L'empreinte est un HMAC-SHA256 de « cible + arguments » avec une clé aléatoire propre au PC,
+        // rangée hors de config.json : modifier une entrée admin dans config.json (sans passer par
+        // l'appli) fait réapparaître la demande de confirmation. C'est un garde-fou contre la
+        // modification discrète du fichier, pas une protection contre un programme ciblé tournant
+        // sous le même compte (il pourrait aussi lire la clé).
+        // ---------------------------------------------------------------------
+        private byte[]? _adminKey;
+
+        private byte[] GetAdminKey()
+        {
+            if (_adminKey != null) return _adminKey;
+
+            string keyDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TNLauncher");
+            string keyPath = Path.Combine(keyDir, "admin-launch.key");
+            try
+            {
+                if (File.Exists(keyPath))
+                {
+                    byte[] existing = Convert.FromBase64String(File.ReadAllText(keyPath).Trim());
+                    if (existing.Length >= 32)
+                    {
+                        _adminKey = existing;
+                        return _adminKey;
+                    }
+                }
+
+                Directory.CreateDirectory(keyDir);
+                byte[] fresh = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+                File.WriteAllText(keyPath, Convert.ToBase64String(fresh));
+                _adminKey = fresh;
+            }
+            catch (Exception ex)
+            {
+                // Clé illisible et non enregistrable : clé de session (la confirmation reviendra au prochain démarrage)
+                Win32Interop.DiagnosticLog($"Clé de validation admin indisponible : {ex.Message}");
+                _adminKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            }
+            return _adminKey;
+        }
+
+        private string ComputeAdminFingerprint(LauncherItem item)
+        {
+            string payload = $"{item.TargetPath.Trim()}\0{(item.Arguments ?? string.Empty).Trim()}";
+            byte[] mac = System.Security.Cryptography.HMACSHA256.HashData(GetAdminKey(), Encoding.UTF8.GetBytes(payload));
+            return Convert.ToHexString(mac);
+        }
+
+        public bool IsAdminLaunchApproved(LauncherItem item) =>
+            !string.IsNullOrEmpty(item.AdminApprovedFingerprint) &&
+            System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(item.AdminApprovedFingerprint),
+                Encoding.ASCII.GetBytes(ComputeAdminFingerprint(item)));
+
+        public void ApproveAdminLaunch(LauncherItem item)
+        {
+            item.AdminApprovedFingerprint = ComputeAdminFingerprint(item);
         }
 
         public void RecordLaunch(LauncherItem item)
@@ -1161,21 +1252,38 @@ namespace TNLauncher.Services
             }
         }
 
+        private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        // Au démarrage : recrée l'entrée Run seulement si elle a disparu, pour qu'une copie de
+        // développement (bin\Debug, aperçu) ne remplace pas le chemin de la version publiée.
+        private void EnsureStartWithWindowsRegistered()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+                if (key?.GetValue("TNLauncher") == null)
+                {
+                    SetStartWithWindows(true);
+                }
+            }
+            catch
+            {
+                // Ignore registry errors
+            }
+        }
+
         public void SetStartWithWindows(bool enable)
         {
             try
             {
-                const string runKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-                using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: true);
+                using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
                 if (key == null) return;
 
                 if (enable)
                 {
-                    string exePath = @"C:\App\TNLauncher\TNLauncher.exe";
-                    if (!File.Exists(exePath))
-                    {
-                        exePath = Process.GetCurrentProcess().MainModule?.FileName ?? exePath;
-                    }
+                    // Chemin du programme réellement exécuté (S-02) : jamais un chemin écrit en dur.
+                    string? exePath = Environment.ProcessPath;
+                    if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) return;
                     key.SetValue("TNLauncher", $"\"{exePath}\" --tray");
                 }
                 else

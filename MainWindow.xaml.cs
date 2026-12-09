@@ -667,12 +667,27 @@ namespace TNLauncher
                     psi.WorkingDirectory = Path.GetDirectoryName(item.TargetPath) ?? string.Empty;
                 }
 
-                if (forceAdmin || item.RunAsAdmin)
+                bool elevate = forceAdmin || item.RunAsAdmin;
+                // S-05 : une entrée enregistrée dont la cible ou les arguments n'ont pas été validés
+                // pour l'administrateur (nouvelle entrée, ou config.json modifié hors de l'appli) est confirmée.
+                bool needsAdminApproval = elevate && !item.IsActionRow && !_catalog.IsAdminLaunchApproved(item);
+                if (elevate)
                 {
+                    if (needsAdminApproval && !ConfirmAdminLaunch(item))
+                    {
+                        SetStatus($"Lancement administrateur de {item.Name} annulé.");
+                        return;
+                    }
                     psi.Verb = "runas";
                 }
 
                 Process.Start(psi);
+
+                if (needsAdminApproval)
+                {
+                    // Validé et lancé (UAC acceptée) : enregistré avec RecordLaunch ci-dessous
+                    _catalog.ApproveAdminLaunch(item);
+                }
 
                 if (_catalog.Config.CloseAfterLaunch)
                 {
@@ -694,6 +709,28 @@ namespace TNLauncher
             catch (Exception ex)
             {
                 SetStatus($"Erreur au lancement de {item.Name} : {ex.Message}", isError: true);
+            }
+        }
+
+        private bool ConfirmAdminLaunch(LauncherItem item)
+        {
+            string args = string.IsNullOrWhiteSpace(item.Arguments) ? "(aucun)" : item.Arguments;
+            string message =
+                $"« {item.Name} » va être lancé en tant qu'administrateur.\n\n" +
+                $"Programme : {item.TargetPath}\n" +
+                $"Arguments : {args}\n\n" +
+                "Cette commande n'a pas encore été validée pour l'administrateur, ou elle a changé depuis. " +
+                "Vérifiez-la avant de continuer.\n\nLancer en administrateur ?";
+
+            _isModalDialogOpen = true;
+            try
+            {
+                return MessageBox.Show(this, message, "TNLauncher — Confirmer le lancement administrateur",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            }
+            finally
+            {
+                _isModalDialogOpen = false;
             }
         }
 

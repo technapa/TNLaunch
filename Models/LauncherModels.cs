@@ -97,6 +97,9 @@ namespace TNLauncher.Models
             set { _category = value; OnPropertyChanged(); }
         }
 
+        // Empreinte (HMAC) de la cible + des arguments validés par l'utilisateur pour un lancement administrateur (S-05)
+        public string AdminApprovedFingerprint { get; set; } = string.Empty;
+
         public bool IsPinned
         {
             get => _isPinned;
@@ -353,6 +356,7 @@ namespace TNLauncher.Models
         public int LaunchCount { get; set; }
         public DateTime? LastLaunchedAt { get; set; }
         public string SourceType { get; set; } = "Custom";
+        public string AdminApprovedFingerprint { get; set; } = string.Empty;
     }
 
     public class LauncherConfig

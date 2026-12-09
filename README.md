@@ -51,6 +51,8 @@ Press **Alt + Space** anywhere, type a few letters, press **Enter**: your app st
 
 Settings, pins and history are stored in `%APPDATA%\TNLauncher\config.json`.
 
+**Privacy**: to fill the "Recently launched" view, TNLauncher records on this PC only the apps you launch and, by default, the apps you bring to the foreground (name, path, time). Nothing is sent anywhere. You can turn off foreground tracking in the Settings and clear the history at any time.
+
 **Requirements**: Windows 10 / 11 x64, .NET 10 Desktop Runtime.
 
 ### Build from source
@@ -105,6 +107,8 @@ Appuyez sur **Alt + Espace** n'importe où, tapez quelques lettres, validez avec
 3. Lancez `TNLauncher.exe`, puis appuyez sur **Alt + Espace**.
 
 Réglages, épingles et historique sont enregistrés dans `%APPDATA%\TNLauncher\config.json`.
+
+**Confidentialité** : pour remplir la vue « Dernières lancées », TNLauncher retient, sur ce PC uniquement, les applications que vous lancez et, par défaut, celles que vous mettez au premier plan (nom, chemin, heure). Rien n'est envoyé nulle part. Le suivi du premier plan se désactive dans les Paramètres et l'historique peut être effacé à tout moment.
 
 **Configuration requise** : Windows 10 / 11 x64, Runtime .NET 10 Desktop.
 

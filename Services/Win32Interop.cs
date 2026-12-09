@@ -192,6 +192,7 @@ namespace TNLauncher.Services
         public const int SW_RESTORE = 9;
 
         private static readonly object _logLock = new();
+        private const long MaxLogBytes = 1024 * 1024;
 
         public static void DiagnosticLog(string message)
         {
@@ -205,6 +206,12 @@ namespace TNLauncher.Services
                 string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [PID={Environment.ProcessId}] {message}{Environment.NewLine}";
                 lock (_logLock)
                 {
+                    // Rotation (S-04) : au-delà de 1 Mo, l'ancien journal devient debug.old.log (une seule archive)
+                    var info = new FileInfo(logPath);
+                    if (info.Exists && info.Length > MaxLogBytes)
+                    {
+                        File.Move(logPath, Path.Combine(dir, "debug.old.log"), overwrite: true);
+                    }
                     File.AppendAllText(logPath, line, Encoding.UTF8);
                 }
             }
