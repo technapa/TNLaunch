@@ -55,13 +55,14 @@ $artifactsDir = Join-Path $workspaceDir "artifacts"
 if (!(Test-Path $artifactsDir)) {
     New-Item -ItemType Directory -Path $artifactsDir -Force | Out-Null
 }
-$zipName = "TNLauncher-$version-win-x64.zip"
+$zipName = "TNLauncher-v$version-win-x64.zip"
 $zipPath = Join-Path $artifactsDir $zipName
 $staging = Join-Path $artifactsDir "staging"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
-New-Item -ItemType Directory -Path $staging -Force | Out-Null
-Copy-Item -Path (Join-Path $publishDir "TNLauncher.exe") -Destination $staging -Force
-Copy-Item -Path $pubAssets -Destination $staging -Recurse -Force
+$stagingApp = Join-Path $staging "TNLauncher"
+New-Item -ItemType Directory -Path $stagingApp -Force | Out-Null
+Copy-Item -Path (Join-Path $publishDir "TNLauncher.exe") -Destination $stagingApp -Force
+Copy-Item -Path $pubAssets -Destination $stagingApp -Recurse -Force
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path "$staging\*" -DestinationPath $zipPath
 Remove-Item $staging -Recurse -Force
